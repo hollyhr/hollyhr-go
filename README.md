@@ -23,18 +23,8 @@ standard library** — zero external dependencies in `go.mod`.
 
 Requires Go 1.23 or later.
 
-Once the public `github.com/hollyhr/hollyhr-go` module tag is published by a
-HollyHR founder:
-
 ```bash
-go get github.com/hollyhr/hollyhr-go@v1.0.0
-```
-
-Until the initial public Go module repository is tagged, you can reference a
-local checkout via a `replace` directive in `go.mod`:
-
-```go
-replace github.com/hollyhr/hollyhr-go => ./packages/hollyhr-go
+go get github.com/hollyhr/hollyhr-go@latest
 ```
 
 ## First call
@@ -111,7 +101,7 @@ for person, err := range hollyhr.Paginate(ctx, func(ctx context.Context, cursor 
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(person.Id, person.DisplayName)
+	fmt.Println(person.Id)
 }
 ```
 
@@ -164,7 +154,7 @@ if hollyhr.IsNotModified(resp, err) {
 } else if err != nil {
 	log.Fatal(hollyhr.WrapError(err, resp))
 } else {
-	fmt.Println(person.Data.DisplayName)
+	fmt.Println(person.Data.Id)
 }
 ```
 

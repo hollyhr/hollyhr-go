@@ -1,14 +1,17 @@
 package hollyhr_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -651,5 +654,44 @@ func TestWebhookDeliveryFiltersUTCAndSingleShot429(t *testing.T) {
 	}
 	if rateLimitAttempts != 1 {
 		t.Fatalf("expected 1 attempt on 429 without implicit retries, got %d", rateLimitAttempts)
+	}
+}
+
+func TestDebugLogLeavesOutKeysAndPersonalData(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": samplePersonMap("per_ab6q2t5wy9rx", "Mayabelle")})
+	}))
+	defer server.Close()
+
+	client, err := hollyhr.NewClient(
+		"hhr_test_secret",
+		hollyhr.WithBaseURL(server.URL),
+		hollyhr.WithDefaultHeader("X-Proxy-Key", "proxy_secret"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Generated.GetConfig().Debug = true
+
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	defer log.SetOutput(os.Stderr)
+
+	body := generated.NewUpdatePersonRequest()
+	body.SetPreferredName("Mayabelle")
+	if _, _, err := client.People.UpdatePerson(context.Background(), "per_ab6q2t5wy9rx").
+		IdempotencyKey("idem_debug_log").IfMatch(`"v1"`).UpdatePersonRequest(*body).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	out := logged.String()
+	if !strings.Contains(out, "PATCH /people/per_ab6q2t5wy9rx answered 200") {
+		t.Fatalf("debug log should name the call and its status, got %q", out)
+	}
+	for _, private := range []string{"hhr_test_secret", "proxy_secret", "Mayabelle", "maya@example.com"} {
+		if strings.Contains(out, private) {
+			t.Fatalf("debug log holds %q: %q", private, out)
+		}
 	}
 }

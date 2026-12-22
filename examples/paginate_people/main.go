@@ -50,7 +50,7 @@ func main() {
 		if s := person.StatusCode.Get(); s != nil {
 			status = *s
 		}
-		fmt.Printf("%s\t%s\t%s\n", person.Id, person.DisplayName, status)
+		fmt.Printf("%s\t%s\n", person.Id, status)
 	}
 
 	fmt.Fprintf(os.Stderr, "Read %d people.\n", count)
