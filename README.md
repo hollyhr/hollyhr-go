@@ -1,7 +1,7 @@
 # HollyHR Go SDK
 
 Official Go SDK for the HollyHR REST API v1, generated from the versioned
-OpenAPI contract (`docs/api/openapi.v1.yaml`) using pinned
+OpenAPI contract (`openapi/openapi.v1.yaml`) using pinned
 [OpenAPI Generator](https://openapi-generator.tech/) `v7.28.0` with a thin
 idiomatic Go wrapper for bearer auth, pagination, structured errors, idempotency
 keys, write-safe ETags, and webhook signature verification.
@@ -14,7 +14,7 @@ keys, write-safe ETags, and webhook signature verification.
 
 HollyHR uses one open-source, Apache-2.0 generator (`openapitools/openapi-generator-cli`
 pinned to `v7.28.0`) for both the Python and Go SDKs so both languages stay
-aligned with `docs/api/openapi.v1.yaml` in CI with zero paid generator lock-in.
+aligned with the same contract in CI with zero paid generator lock-in.
 In Go, the generated subpackage (`github.com/hollyhr/hollyhr-go/generated`) and
 the thin root package (`github.com/hollyhr/hollyhr-go`) use **only the Go
 standard library** — zero external dependencies in `go.mod`.
@@ -198,18 +198,21 @@ Runnable example:
 export HOLLYHR_WEBHOOK_SECRET="whsec_..."
 export HOLLYHR_WEBHOOK_PAYLOAD_PATH="./payload.json"
 export HOLLYHR_WEBHOOK_SIGNATURE="v1=..."
-export HOLLYHR_WEBHOOK_TIMESTAMP="1781766000"
+export HOLLYHR_WEBHOOK_TIMESTAMP="1781766000" # the delivery's, under 5 minutes old
 go run ./examples/verify_webhook_signature
 ```
 
-## Regenerating and testing
+## Testing
 
-From the monorepo root:
+From a clone of [this repository](https://github.com/hollyhr/hollyhr-go):
 
 ```bash
-pnpm sdk:generate:go
-pnpm sdk:test:go
+go vet ./...
+go test ./...
 ```
+
+HollyHR generates the `generated` package from the OpenAPI contract for each
+release, so don't edit it by hand.
 
 ## Stability
 

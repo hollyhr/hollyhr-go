@@ -19,7 +19,7 @@ const (
 	// DefaultTimeout bounds HTTP requests when the caller does not supply a custom client timeout.
 	DefaultTimeout = 30 * time.Second
 	// SDKVersion is the semantic version of this Go SDK.
-	SDKVersion = "1.0.1"
+	SDKVersion = "1.0.2"
 )
 
 type clientConfig struct {

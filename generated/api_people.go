@@ -2377,7 +2377,7 @@ func (r ApiGetPersonTimeOffBalanceRequest) Execute() (*TimeOffBalanceResponse, *
 /*
 GetPersonTimeOffBalance Beta: Fetch a person's time-off balance explanation
 
-Beta. Returns one person’s balance for the current leave year (active, suspended or leaver), including totals and a breakdown by leave type. For a day allowance, annual_leave.taken_days counts approved holiday immediately, including future dates this leave year, charged closures and automatic bank holidays charged under an Included policy. It does not measure days elapsed. Pending requests count separately in pending_days. Holiday taken before HollyHR reduces allowance_days through a ledger adjustment and is excluded from taken_days. Read `annual_leave.status` before the holiday figures: `allowance` is a live balance (including irregular-hours or part-year workers once pay-period hours accrual has been recorded, with the leave-year totals in `annual_leave.irregular_hours_accrual`); `unlimited` means holiday has no allowance and `taken_days` is what was booked; `irregular_hours` means the person works irregular hours or part-year with no pay-period hours recorded yet, so the stored figures aren't their entitlement. `totals` adds every leave type that takes from a balance, family leave included, so it is not the holiday allowance. A sickness category is reported as `Absence` with a null category_id. It has no allowance: `consumes_balance` is false, its allowances and `remaining` are 0, `approved` is the time off this leave year, in the category's `unit`, and it is left out of `totals`. When `consumes_balance` is false, a `remaining` of 0 doesn't mean none is left.
+Beta. Returns one person’s balance for the current leave year (active, suspended or leaver), including totals and a breakdown by leave type. For a day allowance, annual_leave.taken_days counts approved holiday immediately, including future dates this leave year, charged closures and automatic bank holidays charged under an Included policy. It does not measure days elapsed. Pending requests count separately in pending_days. Holiday taken before HollyHR reduces allowance_days through a ledger adjustment and is excluded from taken_days. Read `annual_leave.status` before the holiday figures: `allowance` is a live balance (including irregular-hours or part-year workers once pay-period hours accrual has been recorded, with the leave-year totals in `annual_leave.irregular_hours_accrual`); `unlimited` means holiday has no allowance and `taken_days` is what was booked; `irregular_hours` means the person works irregular hours or part-year with no pay-period hours recorded yet, so the stored figures aren't their entitlement; `not_confirmed` means nobody has said yet what holiday was taken before HollyHR, and `not_counted` that the workspace doesn't count holiday this leave year: for both, show no balance, as the allowance and remaining of 0 mean unknown. `totals` adds every leave type that takes from a balance, family leave included, so it is not the holiday allowance. A sickness category is reported as `Absence` with a null category_id. It has no allowance: `consumes_balance` is false, its allowances and `remaining` are 0, `approved` is the time off this leave year, in the category's `unit`, and it is left out of `totals`; holiday is reported this way too while `not_confirmed` or `not_counted`. When `consumes_balance` is false, a `remaining` of 0 doesn't mean none is left.
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
  @param personId Opaque per_ id with a 12-character body. Older bare person ids also work.
@@ -2486,6 +2486,17 @@ func (a *PeopleAPIService) GetPersonTimeOffBalanceExecute(r ApiGetPersonTimeOffB
 			return localVarReturnValue, localVarHTTPResponse, newErr
 		}
 		if localVarHTTPResponse.StatusCode == 404 {
+			var v ErrorEnvelope
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+					newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+					newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 409 {
 			var v ErrorEnvelope
 			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
 			if err != nil {

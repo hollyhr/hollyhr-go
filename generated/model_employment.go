@@ -21,6 +21,8 @@ var _ MappedNullable = &Employment{}
 
 // Employment struct for Employment
 type Employment struct {
+	// Earlier holiday and carry-over are unchanged. HR needs to confirm the previous working week in Missing details.
+	EarlierHoliday *string `json:"earlier_holiday,omitempty"`
 	PersonId string `json:"person_id" validate:"regexp=^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$"`
 	// Revision of this person’s employment timeline, shared across its entries.
 	TimelineVersion int32 `json:"timeline_version"`
@@ -99,6 +101,38 @@ func NewEmployment(personId string, timelineVersion int32, jobTitle NullableStri
 func NewEmploymentWithDefaults() *Employment {
 	this := Employment{}
 	return &this
+}
+
+// GetEarlierHoliday returns the EarlierHoliday field value if set, zero value otherwise.
+func (o *Employment) GetEarlierHoliday() string {
+	if o == nil || IsNil(o.EarlierHoliday) {
+		var ret string
+		return ret
+	}
+	return *o.EarlierHoliday
+}
+
+// GetEarlierHolidayOk returns a tuple with the EarlierHoliday field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *Employment) GetEarlierHolidayOk() (*string, bool) {
+	if o == nil || IsNil(o.EarlierHoliday) {
+		return nil, false
+	}
+	return o.EarlierHoliday, true
+}
+
+// HasEarlierHoliday returns a boolean if a field has been set.
+func (o *Employment) HasEarlierHoliday() bool {
+	if o != nil && !IsNil(o.EarlierHoliday) {
+		return true
+	}
+
+	return false
+}
+
+// SetEarlierHoliday gets a reference to the given string and assigns it to the EarlierHoliday field.
+func (o *Employment) SetEarlierHoliday(v string) {
+	o.EarlierHoliday = &v
 }
 
 // GetPersonId returns the PersonId field value
@@ -723,6 +757,9 @@ func (o Employment) MarshalJSON() ([]byte, error) {
 
 func (o Employment) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.EarlierHoliday) {
+		toSerialize["earlier_holiday"] = o.EarlierHoliday
+	}
 	toSerialize["person_id"] = o.PersonId
 	toSerialize["timeline_version"] = o.TimelineVersion
 	toSerialize["job_title"] = o.JobTitle.Get()
@@ -813,6 +850,7 @@ func (o *Employment) UnmarshalJSON(data []byte) (err error) {
 	additionalProperties := make(map[string]interface{})
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
+		delete(additionalProperties, "earlier_holiday")
 		delete(additionalProperties, "person_id")
 		delete(additionalProperties, "timeline_version")
 		delete(additionalProperties, "job_title")

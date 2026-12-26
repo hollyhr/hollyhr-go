@@ -54,12 +54,15 @@ tags:
     description: "Time-off records, safe time-off writes and decisions, and public holidays. Stored
       notes, sickness details, and private decline-response text are excluded; a sickness absence is
       reported as a generic `Absence` with no category. Because other categories keep their names,
-      only someone who can see sickness in HollyHR can create an API key with `time_off:read`. This
-      masking covers time-off endpoints and `time_off.*` webhooks only: the separate
-      `payroll_exports:read` pay-period export (`GET /payroll-changes-export`) lists sickness
-      absences with their dates for Statutory Sick Pay."
+      only someone who can see sickness in HollyHR can give an API key or a connected app
+      `time_off:read`. This masking covers time-off endpoints and `time_off.*` webhooks only: the
+      separate `payroll_exports:read` pay-period export (`GET /payroll-changes-export`) lists
+      sickness absences with their dates for Statutory Sick Pay."
   - name: Documents
     description: Read-only document metadata; file bytes are not exposed.
+  - name: Onboarding
+    description: "Read-only onboarding tasks: what each new starter's checklist holds and where each
+      task stands."
   - name: Reports
     description:
       HollyHR's built-in reports, run with the Reports page's own service and access rules,
@@ -194,6 +197,7 @@ components:
                 - time_off:balance:write
                 - time_off:config:write
                 - documents:read
+                - onboarding:read
                 - reports:read
                 - provider_mappings:read
                 - payroll_exports:read
@@ -296,6 +300,7 @@ components:
                       - time_off:balance:write
                       - time_off:config:write
                       - documents:read
+                      - onboarding:read
                       - reports:read
                       - provider_mappings:read
                       - payroll_exports:read
@@ -378,6 +383,7 @@ components:
                         - documents.metadata.view
                         - documents.organisation.manage
                         - integrations.provider-mappings.view
+                        - onboarding.journeys.manage
                         - organisation.employers.manage
                         - organisation.employers.view
                         - organisation.units.manage
@@ -461,6 +467,7 @@ components:
                       - time_off:balance:write
                       - time_off:config:write
                       - documents:read
+                      - onboarding:read
                       - reports:read
                       - provider_mappings:read
                       - payroll_exports:read
@@ -492,6 +499,7 @@ components:
                         - time_off:balance:write
                         - time_off:config:write
                         - documents:read
+                        - onboarding:read
                         - reports:read
                         - provider_mappings:read
                         - payroll_exports:read
@@ -531,6 +539,7 @@ components:
                               - time_off:balance:write
                               - time_off:config:write
                               - documents:read
+                              - onboarding:read
                               - reports:read
                               - provider_mappings:read
                               - payroll_exports:read
@@ -676,6 +685,7 @@ components:
                       - time_off:balance:write
                       - time_off:config:write
                       - documents:read
+                      - onboarding:read
                       - reports:read
                       - provider_mappings:read
                       - payroll_exports:read
@@ -727,6 +737,7 @@ components:
                       - time_off:balance:write
                       - time_off:config:write
                       - documents:read
+                      - onboarding:read
                       - reports:read
                       - provider_mappings:read
                       - payroll_exports:read
@@ -805,6 +816,9 @@ components:
                       - working_pattern.created
                       - working_pattern.updated
                       - working_pattern.archived
+                      - document.signed
+                      - document.declined
+                      - onboarding.completed
                       - webhook.test
                   required_scopes:
                     type: array
@@ -832,6 +846,7 @@ components:
                         - time_off:balance:write
                         - time_off:config:write
                         - documents:read
+                        - onboarding:read
                         - reports:read
                         - provider_mappings:read
                         - payroll_exports:read
@@ -2034,6 +2049,13 @@ components:
     Employment:
       type: object
       properties:
+        earlier_holiday:
+          type: string
+          enum:
+            - unchanged_pending_hr_confirmation
+          description:
+            Earlier holiday and carry-over are unchanged. HR needs to confirm the previous working
+            week in Missing details.
         person_id:
           type: string
           pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
@@ -2319,6 +2341,34 @@ components:
     UpdateEmploymentRequest:
       type: object
       properties:
+        earlier_week:
+          anyOf:
+            - type: string
+              enum:
+                - same
+            - type: object
+              properties:
+                working_days:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                  minItems: 1
+                  maxItems: 7
+                contracted_weekly_minutes:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 10080
+              required:
+                - working_days
+                - contracted_weekly_minutes
+              additionalProperties: false
+          description:
+            When new hours would also set the share for an earlier unrecorded week, supply its
+            working days (Monday 1 to Sunday 7) and weekly minutes, or 'same' to confirm the new
+            week applied then too. Omit to save the dated change and keep earlier holiday unchanged
+            until HR confirms the missing week.
         job_title:
           type:
             - string
@@ -2477,6 +2527,13 @@ components:
     EmploymentHistory:
       type: object
       properties:
+        earlier_holiday:
+          type: string
+          enum:
+            - unchanged_pending_hr_confirmation
+          description:
+            Earlier holiday and carry-over are unchanged. HR needs to confirm the previous working
+            week in Missing details.
         person_id:
           type: string
           pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
@@ -2796,6 +2853,34 @@ components:
     CreateEmploymentHistoryRequest:
       type: object
       properties:
+        earlier_week:
+          anyOf:
+            - type: string
+              enum:
+                - same
+            - type: object
+              properties:
+                working_days:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                  minItems: 1
+                  maxItems: 7
+                contracted_weekly_minutes:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 10080
+              required:
+                - working_days
+                - contracted_weekly_minutes
+              additionalProperties: false
+          description:
+            When new hours would also set the share for an earlier unrecorded week, supply its
+            working days (Monday 1 to Sunday 7) and weekly minutes, or 'same' to confirm the new
+            week applied then too. Omit to save the dated change and keep earlier holiday unchanged
+            until HR confirms the missing week.
         job_title:
           type:
             - string
@@ -2946,6 +3031,34 @@ components:
     UpdateEmploymentHistoryRequest:
       type: object
       properties:
+        earlier_week:
+          anyOf:
+            - type: string
+              enum:
+                - same
+            - type: object
+              properties:
+                working_days:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                  minItems: 1
+                  maxItems: 7
+                contracted_weekly_minutes:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 10080
+              required:
+                - working_days
+                - contracted_weekly_minutes
+              additionalProperties: false
+          description:
+            When new hours would also set the share for an earlier unrecorded week, supply its
+            working days (Monday 1 to Sunday 7) and weekly minutes, or 'same' to confirm the new
+            week applied then too. Omit to save the dated change and keep earlier holiday unchanged
+            until HR confirms the missing week.
         job_title:
           type:
             - string
@@ -4268,6 +4381,9 @@ components:
                                 - working_pattern.created
                                 - working_pattern.updated
                                 - working_pattern.archived
+                                - document.signed
+                                - document.declined
+                                - onboarding.completed
                                 - webhook.test
                           action_required:
                             type: boolean
@@ -4914,7 +5030,9 @@ components:
               description: Policy holiday allowance in days before ledger adjustments.
             allowance_days:
               type: number
-              description: Total holiday allowance in days after ledger adjustments.
+              description:
+                Total holiday allowance in days after ledger adjustments. When status is not_confirmed
+                or not_counted, 0 means not known, not no allowance.
             ledger_adjustment_days:
               type: number
               description: Net signed holiday ledger adjustments in days for this leave year.
@@ -4932,8 +5050,9 @@ components:
             remaining_days:
               type: number
               description:
-                Remaining holiday in days after approved and pending holiday; 0 when status is
-                unlimited.
+                "Remaining holiday in days after approved and pending holiday; 0 when status is
+                unlimited. When status is not_confirmed or not_counted, 0 means not known, not none
+                left: check status before showing it."
             resets_on:
               type: string
               description: Display label such as 1 Jan. Use leave_year.next_reset_date for calculations.
@@ -4947,11 +5066,50 @@ components:
                 and taken_days and pending_days are the holiday booked. irregular_hours: irregular
                 hours or part-year with no pay-period hours recorded yet, so these stored figures
                 aren't their entitlement; it wins over unlimited, as in HollyHR, and with unlimited
-                holiday taken_days is still the holiday booked."
+                holiday taken_days is still the holiday booked. not_confirmed: nobody has said yet
+                what holiday was taken before HollyHR, so there is no balance to show. not_counted:
+                the workspace doesn't count holiday in HollyHR this leave year. For both, allowance
+                and remaining are 0 and mean unknown, not none left; taken_days and pending_days are
+                the holiday booked in HollyHR."
               x-extensible-enum:
                 - allowance
                 - unlimited
                 - irregular_hours
+                - not_confirmed
+                - not_counted
+            if_contract_ends:
+              type: object
+              properties:
+                end_date:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: The last day of the fixed-term contract.
+                  format: date
+                unit:
+                  type: string
+                  description: Unit for remaining.
+                  x-extensible-enum:
+                    - days
+                    - hours
+                remaining:
+                  type: number
+                  description:
+                    Holiday left if the contract ends then, after approved and pending holiday up to that
+                    day. Below 0 when more is booked than they would have.
+                remaining_seconds:
+                  type: integer
+                  description: The same in exact seconds, when unit is hours.
+              required:
+                - end_date
+                - unit
+                - remaining
+              additionalProperties: true
+              description:
+                "What the person would have left if their fixed-term contract ends on its end date, as
+                Annual leave in HollyHR shows it. Present only when that date is still to come in
+                this leave year and leaves them less than the balance above, and only for a key that
+                also has people:read. The balance itself doesn't change: contracts are often
+                extended or made permanent."
             irregular_hours_accrual:
               $ref: "#/components/schemas/IrregularHoursAccrualSummary"
               description:
@@ -5767,6 +5925,86 @@ components:
         - size_bytes
         - created_at
         - updated_at
+      additionalProperties: true
+    OnboardingTask:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^obs_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$
+        onboarding_id:
+          type: string
+          pattern: ^onb_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$
+          description: The onboarding this task belongs to. The same id onboarding.completed carries.
+        onboarding_status:
+          type: string
+          x-extensible-enum:
+            - active
+            - completed
+            - cancelled
+        person_id:
+          type: string
+          pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
+          description: The new starter.
+        type:
+          type: string
+          x-extensible-enum:
+            - plain_task
+            - document_requirement
+            - profile_data
+            - meeting
+            - payroll
+            - equipment
+            - training
+            - right_to_work
+        title:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+          description: The task as written on the checklist; null for a document task.
+        owner_role:
+          type: string
+          description: Who does it.
+          x-extensible-enum:
+            - new_starter
+            - line_manager
+            - hr_admin
+            - payroll
+            - it
+        required:
+          type: boolean
+        due_date:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          format: date
+        status:
+          type: string
+          description: Where it stands now, as Onboarding shows it.
+          x-extensible-enum:
+            - to_do
+            - in_progress
+            - waiting
+            - overdue
+            - done
+            - not_needed
+            - needs_attention
+            - expiring
+            - expired
+            - cancelled
+      required:
+        - id
+        - onboarding_id
+        - onboarding_status
+        - person_id
+        - type
+        - title
+        - owner_role
+        - required
+        - due_date
+        - status
       additionalProperties: true
     PayrollReadinessExport:
       type: object
@@ -6590,6 +6828,19 @@ components:
         - data
         - pagination
       additionalProperties: true
+    OnboardingTaskPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingTask"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+        - data
+        - pagination
+      additionalProperties: true
     ReportSummary:
       type: object
       properties:
@@ -6983,6 +7234,9 @@ components:
               - working_pattern.created
               - working_pattern.updated
               - working_pattern.archived
+              - document.signed
+              - document.declined
+              - onboarding.completed
               - webhook.test
         secret_last_four:
           type: string
@@ -7088,6 +7342,9 @@ components:
                   - working_pattern.created
                   - working_pattern.updated
                   - working_pattern.archived
+                  - document.signed
+                  - document.declined
+                  - onboarding.completed
                   - webhook.test
             secret_last_four:
               type: string
@@ -7173,6 +7430,9 @@ components:
               - working_pattern.created
               - working_pattern.updated
               - working_pattern.archived
+              - document.signed
+              - document.declined
+              - onboarding.completed
               - webhook.test
           minItems: 1
           maxItems: 50
@@ -7221,6 +7481,9 @@ components:
               - working_pattern.created
               - working_pattern.updated
               - working_pattern.archived
+              - document.signed
+              - document.declined
+              - onboarding.completed
               - webhook.test
           minItems: 1
           maxItems: 50
@@ -7297,6 +7560,9 @@ components:
             - working_pattern.created
             - working_pattern.updated
             - working_pattern.archived
+            - document.signed
+            - document.declined
+            - onboarding.completed
             - webhook.test
         api_version:
           type: string
@@ -7468,6 +7734,9 @@ components:
             - working_pattern.created
             - working_pattern.updated
             - working_pattern.archived
+            - document.signed
+            - document.declined
+            - onboarding.completed
             - webhook.test
         api_version:
           type: string
@@ -7775,6 +8044,9 @@ components:
             - working_pattern.created
             - working_pattern.updated
             - working_pattern.archived
+            - document.signed
+            - document.declined
+            - onboarding.completed
             - webhook.test
         created_since:
           type: string
@@ -7828,6 +8100,9 @@ components:
             - working_pattern.created
             - working_pattern.updated
             - working_pattern.archived
+            - document.signed
+            - document.declined
+            - onboarding.completed
             - webhook.test
         headers:
           type: object
@@ -11283,12 +11558,16 @@ paths:
         been recorded, with the leave-year totals in `annual_leave.irregular_hours_accrual`);
         `unlimited` means holiday has no allowance and `taken_days` is what was booked;
         `irregular_hours` means the person works irregular hours or part-year with no pay-period
-        hours recorded yet, so the stored figures aren't their entitlement. `totals` adds every
-        leave type that takes from a balance, family leave included, so it is not the holiday
-        allowance. A sickness category is reported as `Absence` with a null category_id. It has no
-        allowance: `consumes_balance` is false, its allowances and `remaining` are 0, `approved` is
-        the time off this leave year, in the category's `unit`, and it is left out of `totals`. When
-        `consumes_balance` is false, a `remaining` of 0 doesn't mean none is left."
+        hours recorded yet, so the stored figures aren't their entitlement; `not_confirmed` means
+        nobody has said yet what holiday was taken before HollyHR, and `not_counted` that the
+        workspace doesn't count holiday this leave year: for both, show no balance, as the allowance
+        and remaining of 0 mean unknown. `totals` adds every leave type that takes from a balance,
+        family leave included, so it is not the holiday allowance. A sickness category is reported
+        as `Absence` with a null category_id. It has no allowance: `consumes_balance` is false, its
+        allowances and `remaining` are 0, `approved` is the time off this leave year, in the
+        category's `unit`, and it is left out of `totals`; holiday is reported this way too while
+        `not_confirmed` or `not_counted`. When `consumes_balance` is false, a `remaining` of 0
+        doesn't mean none is left."
       security:
         - ApiKeyAuth: []
       x-required-scope: time_off:read
@@ -11465,6 +11744,25 @@ paths:
               description: "Cache directive: no-store."
         "404":
           description: Person not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+        "409":
+          description:
+            Holiday taken before joining HollyHR is unknown for this leaver. Check the original
+            records before final pay.
           content:
             application/json:
               schema:
@@ -15746,10 +16044,11 @@ paths:
           description:
             "The time off cannot be booked as asked (unprocessable_entity): for example the dates
             include no working time, the person has no leave policy, the dates start before their
-            employment start date (or, for a person without login access, before the start of the
-            previous leave year), or the person has left or has a leaving date, or the person has no
-            time off in HollyHR (a volunteer, or a contractor unless the workspace gives contractors
-            time off, even with a sign-in). The message says what to change."
+            employment start date or more than 14 days before today (for a person without login
+            access, before the start of the previous leave year), or the person has left or has a
+            leaving date, or the person has no time off in HollyHR (a volunteer, or a contractor
+            unless the workspace gives contractors time off, even with a sign-in). The message says
+            what to change."
           content:
             application/json:
               schema:
@@ -16870,8 +17169,8 @@ paths:
           description:
             "The time off cannot be changed as asked (unprocessable_entity): for example the dates
             include no working time, the person has no leave policy, the new start_date is before
-            their employment start date, or the person has a leaving date (their bookings are
-            changed in HollyHR). The message says what to change."
+            their employment start date or more than 14 days before today, or the person has a
+            leaving date (their bookings are changed in HollyHR). The message says what to change."
           content:
             application/json:
               schema:
@@ -17664,11 +17963,11 @@ paths:
         you. When you cancel your own, HollyHR tells the original request recipients and anyone who
         approved it. For a pending request sent to nobody, your line manager is told instead. Only
         active members are notified, once each in HollyHR and by email if enabled, never the person
-        cancelling. Approved time off that has started, a record HR holds, or one with a change
-        waiting for approval gets 409 with the HollyHR link to cancel it there. Requires
-        Idempotency-Key and If-Match headers. Cancellation updates the record so incremental sync
-        clients can observe it through updated_since. The endpoint does not accept cancellation
-        notes or reasons.
+        cancelling. Approved time off that has started, a record HR holds, someone else's family
+        leave, or one with a change waiting for approval gets 409 with the HollyHR link to cancel it
+        there. Requires Idempotency-Key and If-Match headers. Cancellation updates the record so
+        incremental sync clients can observe it through updated_since. The endpoint does not accept
+        cancellation notes or reasons.
       security:
         - ApiKeyAuth: []
       x-required-scope: time_off:write
@@ -18915,6 +19214,210 @@ paths:
         - documents.organisation.manage
       x-transports:
         - rest_api_key
+  /onboarding-tasks:
+    get:
+      operationId: listOnboardingTasks
+      tags:
+        - Onboarding
+      summary: "Beta: List onboarding tasks"
+      description:
+        "Beta. Lists the tasks on every onboarding in the organisation, whether it is active,
+        completed or cancelled. Each task says what it is, who does it by role, when it is due and
+        where it stands. `onboarding_id` groups one person's tasks and matches the id in
+        `onboarding.completed`. Includes each task's title as the organisation's team wrote it, so
+        it can hold anything typed there. Document tasks have no title. Descriptions, notes,
+        documents, right-to-work details and people's names are not returned. Use person_id for one
+        person, and onboarding_status=active for the onboardings still running. For API keys only:
+        apps connected with OAuth cannot use it yet. Oldest task first, by internal id."
+      security:
+        - ApiKeyAuth: []
+      x-required-scope: onboarding:read
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          required: false
+          name: limit
+          in: query
+          example: 25
+        - schema:
+            type: string
+            minLength: 1
+          required: false
+          name: cursor
+          in: query
+          example: cur_c2FtcGxlLWN1cnNvci1mcm9tLWEtcHJldmlvdXMtcGFnZQ
+        - schema:
+            type: string
+            pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
+          required: false
+          name: person_id
+          in: query
+          example: per_7k3m9q2vx6rt
+        - schema:
+            type: string
+            enum:
+              - active
+              - completed
+              - cancelled
+          required: false
+          name: onboarding_status
+          in: query
+          example: active
+      responses:
+        "200":
+          description: A cursor page of onboarding tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingTaskPage"
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+            RateLimit-Limit:
+              schema:
+                type: string
+              description: Current route bucket limit.
+            RateLimit-Remaining:
+              schema:
+                type: string
+              description: Requests remaining in the current route bucket window.
+            RateLimit-Reset:
+              schema:
+                type: string
+              description: Seconds until the current route bucket resets.
+            Deprecation:
+              schema:
+                type: string
+              description:
+                Optional notice for legacy inputs or fields with live replacements. See the migration
+                guide. The endpoint stays available.
+            Sunset:
+              schema:
+                type: string
+              description:
+                "Present only once a retirement is scheduled: IMF-fixdate HTTP-date (RFC 8594) after
+                which the deprecated version or surface may stop responding."
+            Link:
+              schema:
+                type: string
+              description: Migration guide (rel=deprecation).
+        "400":
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+        "401":
+          description: Missing, malformed, unknown, revoked, or expired API key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+        "403":
+          description: Missing scope (error.required_scope names the required scope) or plan entitlement.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+        "429":
+          description: Rate limited. Responses include Retry-After and rate-limit metadata where available.
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              description: Seconds to wait before retrying the request.
+            RateLimit-Limit:
+              schema:
+                type: string
+              description: Current route bucket limit.
+            RateLimit-Remaining:
+              schema:
+                type: string
+              description: Requests remaining in the current route bucket window.
+            RateLimit-Reset:
+              schema:
+                type: string
+              description: Seconds until the current route bucket resets.
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Unexpected server error. Keep error.request_id when contacting support.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description:
+                Request reference for support and log correlation. Echoes a valid caller-supplied
+                X-Request-Id (8–64 chars matching [a-zA-Z0-9._:-]) or generates req_....
+            Cache-Control:
+              schema:
+                type: string
+              description: "Cache directive: no-store."
+      x-hollyhr-domain-capabilities:
+        - onboarding.journeys.manage
+      x-transports:
+        - rest_api_key
+      x-stability: beta
   /documents/{documentId}:
     get:
       operationId: getDocument
@@ -20236,13 +20739,17 @@ paths:
         sickness absences (dates and day counts for Statutory Sick Pay, never the reason or health
         detail), approved other leave (leave type, Paid or Unpaid, dates and the amount inside the
         period in the booking's unit, never its notes), one-off extra pay items (pay month, kind,
-        name, payroll item name, currency, late/withdrawn status and record ID) and irregular-hours
+        name, payroll item name, currency, late/withdrawn status and record ID), irregular-hours
         pay-period hours (`payroll-changes-irregular-hours-v1.csv`, with hours worked, statutory
         leave hours, accrual percentage, holiday earned, annual cap, rolled-up holiday pay flag,
-        source, revision and late-change columns, never admin notes) for an inclusive pay-period
-        date range (from/to, YYYY-MM-DD, max 400 days), covering active people, suspended people,
-        and leavers (including archived leavers) with activity in the period. This is the
-        changes-only companion to the payroll readiness export: it tells a payroll operator,
+        source, revision, late-change columns and hours_format, never admin notes; every hours
+        figure is in decimal hours, so 7.5 is 7 hours 30 minutes) and this tax year's company
+        directors (`payroll-changes-directors-v1.csv`, with the dates they were appointed and
+        stopped) and approved extra hours to pay (`payroll-changes-extra-hours-v1.csv`, one row per
+        person per day in decimal hours, with late-change columns, never the person's note) for an
+        inclusive pay-period date range (from/to, YYYY-MM-DD, max 400 days), covering active people,
+        suspended people, and leavers (including archived leavers) with activity in the period. This
+        is the changes-only companion to the payroll readiness export: it tells a payroll operator,
         accountant, or bureau what to update without re-keying the whole employee list. By default
         sensitive payroll values are not included — compensation and bank changes are flags with
         effective dates only, and extra pay rows leave amount and note blank with
@@ -26891,6 +27398,8 @@ paths:
             - reference:read
             - org_units:read
             - working_patterns:read
+            - documents:read
+            - onboarding:read
           condition: Also requires the read scope listed in webhook_events for every subscribed event.
   /webhooks/{webhookId}:
     get:
@@ -27485,6 +27994,8 @@ paths:
             - reference:read
             - org_units:read
             - working_patterns:read
+            - documents:read
+            - onboarding:read
           condition:
             Also requires the read scope listed in webhook_events for every subscribed event, and for
             existing and queued events when changing url.
@@ -28064,6 +28575,8 @@ paths:
             - reference:read
             - org_units:read
             - working_patterns:read
+            - documents:read
+            - onboarding:read
           condition:
             Also requires the read scope listed in webhook_events for every event subscribed on or
             queued for the endpoint.
@@ -28418,6 +28931,9 @@ paths:
               - working_pattern.created
               - working_pattern.updated
               - working_pattern.archived
+              - document.signed
+              - document.declined
+              - onboarding.completed
               - webhook.test
           required: false
           name: event_type
@@ -28642,6 +29158,8 @@ paths:
             - reference:read
             - org_units:read
             - working_patterns:read
+            - documents:read
+            - onboarding:read
           condition:
             Populates delivery.resource only when the key also holds the event's read scope in
             webhook_events; otherwise resource is null.
@@ -29098,6 +29616,8 @@ paths:
             - reference:read
             - org_units:read
             - working_patterns:read
+            - documents:read
+            - onboarding:read
           condition:
             Populates delivery.resource only when the key also holds the event's read scope in
             webhook_events; otherwise resource is null.
@@ -29368,6 +29888,8 @@ paths:
             - reference:read
             - org_units:read
             - working_patterns:read
+            - documents:read
+            - onboarding:read
           condition: Also requires the read scope listed in webhook_events for the delivery's event_type.
 webhooks:
   person.created:
@@ -32983,6 +33505,244 @@ webhooks:
                         - mcp
                     resource:
                       $ref: "#/components/schemas/WorkingPattern"
+                  required:
+                    - source
+                    - resource
+                  additionalProperties: true
+              required:
+                - id
+                - type
+                - api_version
+                - occurred_at
+                - data
+              additionalProperties: true
+      responses:
+        2XX:
+          description: Delivery accepted.
+  document.signed:
+    post:
+      summary: Signed document.signed delivery
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: ^evt_[A-Za-z0-9_-]+$
+                type:
+                  type: string
+                  enum:
+                    - document.signed
+                api_version:
+                  type: string
+                  enum:
+                    - v1
+                occurred_at:
+                  type: string
+                  format: date-time
+                data:
+                  type: object
+                  properties:
+                    source:
+                      type: string
+                      x-extensible-enum:
+                        - app
+                        - public_api
+                        - mcp
+                    resource:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          pattern: ^sig_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                          description: The signature request, stable for its lifetime.
+                        person_id:
+                          type: string
+                          pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
+                          description: The person who was asked to sign.
+                        status:
+                          type: string
+                          enum:
+                            - signed
+                        document_id:
+                          type:
+                            - string
+                            - "null"
+                          pattern: ^(?:doc_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|doc_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+                          description:
+                            The signed copy on the person's record; null when it was signed in an outside e-signing
+                            service. Read its details with GET /documents/{documentId}.
+                        signed_at:
+                          type: string
+                          format: date-time
+                          description: When the last signature was added.
+                      required:
+                        - id
+                        - person_id
+                        - status
+                        - document_id
+                        - signed_at
+                      additionalProperties: true
+                  required:
+                    - source
+                    - resource
+                  additionalProperties: true
+              required:
+                - id
+                - type
+                - api_version
+                - occurred_at
+                - data
+              additionalProperties: true
+      responses:
+        2XX:
+          description: Delivery accepted.
+  document.declined:
+    post:
+      summary: Signed document.declined delivery
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: ^evt_[A-Za-z0-9_-]+$
+                type:
+                  type: string
+                  enum:
+                    - document.declined
+                api_version:
+                  type: string
+                  enum:
+                    - v1
+                occurred_at:
+                  type: string
+                  format: date-time
+                data:
+                  type: object
+                  properties:
+                    source:
+                      type: string
+                      x-extensible-enum:
+                        - app
+                        - public_api
+                        - mcp
+                    resource:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          pattern: ^sig_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+                          description: The signature request, stable for its lifetime.
+                        person_id:
+                          type: string
+                          pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
+                          description: The person who was asked to sign.
+                        status:
+                          type: string
+                          enum:
+                            - declined
+                        declined_at:
+                          type: string
+                          format: date-time
+                      required:
+                        - id
+                        - person_id
+                        - status
+                        - declined_at
+                      additionalProperties: true
+                  required:
+                    - source
+                    - resource
+                  additionalProperties: true
+              required:
+                - id
+                - type
+                - api_version
+                - occurred_at
+                - data
+              additionalProperties: true
+      responses:
+        2XX:
+          description: Delivery accepted.
+  onboarding.completed:
+    post:
+      summary: Signed onboarding.completed delivery
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: ^evt_[A-Za-z0-9_-]+$
+                type:
+                  type: string
+                  enum:
+                    - onboarding.completed
+                api_version:
+                  type: string
+                  enum:
+                    - v1
+                occurred_at:
+                  type: string
+                  format: date-time
+                data:
+                  type: object
+                  properties:
+                    source:
+                      type: string
+                      x-extensible-enum:
+                        - app
+                        - public_api
+                        - mcp
+                    resource:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          pattern: ^onb_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$
+                          description: "This onboarding: the onboarding_id of its tasks in GET /onboarding-tasks."
+                        person_id:
+                          type: string
+                          pattern: ^(?:per_)?[0123456789abcdefghjkmnpqrstvwxyz]{12}$
+                          description: The new starter.
+                        status:
+                          type: string
+                          enum:
+                            - completed
+                        start_date:
+                          type: string
+                          pattern: ^\d{4}-\d{2}-\d{2}$
+                          description: The start date the onboarding was run for.
+                          format: date
+                        completed_at:
+                          type: string
+                          format: date-time
+                      required:
+                        - id
+                        - person_id
+                        - status
+                        - start_date
+                        - completed_at
+                      additionalProperties: true
                   required:
                     - source
                     - resource

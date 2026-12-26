@@ -21,6 +21,7 @@ var _ MappedNullable = &UpdateEmploymentRequest{}
 
 // UpdateEmploymentRequest At least one supported safe employment field must be provided.
 type UpdateEmploymentRequest struct {
+	EarlierWeek *UpdateEmploymentRequestEarlierWeek `json:"earlier_week,omitempty"`
 	JobTitle NullableString `json:"job_title,omitempty"`
 	DepartmentOrgUnitId NullableString `json:"department_org_unit_id,omitempty" validate:"nullableRegexp=^(?:org_unit_[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+|unit_[0123456789abcdefghjkmnpqrstvwxyz]{12})$"`
 	// Their line manager. Refused with 400 invalid_request (details field manager_id) when it would make a reporting loop, someone in this manager's line reporting to this person, on start_date or any later date, or when a newly given manager isn't here on the record's date: they have left by then (a record that covers today is checked today), didn't start, have no employment recorded, were erased, or their sign-in is off.
@@ -66,6 +67,38 @@ func NewUpdateEmploymentRequest(startDate string) *UpdateEmploymentRequest {
 func NewUpdateEmploymentRequestWithDefaults() *UpdateEmploymentRequest {
 	this := UpdateEmploymentRequest{}
 	return &this
+}
+
+// GetEarlierWeek returns the EarlierWeek field value if set, zero value otherwise.
+func (o *UpdateEmploymentRequest) GetEarlierWeek() UpdateEmploymentRequestEarlierWeek {
+	if o == nil || IsNil(o.EarlierWeek) {
+		var ret UpdateEmploymentRequestEarlierWeek
+		return ret
+	}
+	return *o.EarlierWeek
+}
+
+// GetEarlierWeekOk returns a tuple with the EarlierWeek field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *UpdateEmploymentRequest) GetEarlierWeekOk() (*UpdateEmploymentRequestEarlierWeek, bool) {
+	if o == nil || IsNil(o.EarlierWeek) {
+		return nil, false
+	}
+	return o.EarlierWeek, true
+}
+
+// HasEarlierWeek returns a boolean if a field has been set.
+func (o *UpdateEmploymentRequest) HasEarlierWeek() bool {
+	if o != nil && !IsNil(o.EarlierWeek) {
+		return true
+	}
+
+	return false
+}
+
+// SetEarlierWeek gets a reference to the given UpdateEmploymentRequestEarlierWeek and assigns it to the EarlierWeek field.
+func (o *UpdateEmploymentRequest) SetEarlierWeek(v UpdateEmploymentRequestEarlierWeek) {
+	o.EarlierWeek = &v
 }
 
 // GetJobTitle returns the JobTitle field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -712,6 +745,9 @@ func (o UpdateEmploymentRequest) MarshalJSON() ([]byte, error) {
 
 func (o UpdateEmploymentRequest) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.EarlierWeek) {
+		toSerialize["earlier_week"] = o.EarlierWeek
+	}
 	if o.JobTitle.IsSet() {
 		toSerialize["job_title"] = o.JobTitle.Get()
 	}

@@ -355,6 +355,18 @@ func TestVerifyWebhookSignature(t *testing.T) {
 	}) {
 		t.Fatal("expected ISO timestamp to fail")
 	}
+	// Correctly signed, but the time is no real delivery's
+	for _, farTime := range []string{"900000000000000000", "9223372036854775807", "9999999999999999999999"} {
+		if hollyhr.VerifyWebhookSignature(hollyhr.VerifyWebhookParams{
+			Payload:         payload,
+			Secret:          secret,
+			SignatureHeader: "v1=" + signWebhook(secret, farTime, payload),
+			TimestampHeader: farTime,
+			Now:             now,
+		}) {
+			t.Fatalf("expected out-of-range timestamp %s to fail", farTime)
+		}
+	}
 	if hollyhr.VerifyWebhookSignature(hollyhr.VerifyWebhookParams{
 		Payload:         payload,
 		Secret:          secret,

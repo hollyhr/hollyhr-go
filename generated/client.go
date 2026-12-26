@@ -60,6 +60,8 @@ type APIClient struct {
 
 	MetaAPI *MetaAPIService
 
+	OnboardingAPI *OnboardingAPIService
+
 	OrgUnitsAPI *OrgUnitsAPIService
 
 	OrganisationAPI *OrganisationAPIService
@@ -113,6 +115,7 @@ func NewAPIClient(cfg *Configuration) *APIClient {
 	c.ExportsAPI = (*ExportsAPIService)(&c.common)
 	c.IntegrationsAPI = (*IntegrationsAPIService)(&c.common)
 	c.MetaAPI = (*MetaAPIService)(&c.common)
+	c.OnboardingAPI = (*OnboardingAPIService)(&c.common)
 	c.OrgUnitsAPI = (*OrgUnitsAPIService)(&c.common)
 	c.OrganisationAPI = (*OrganisationAPIService)(&c.common)
 	c.PeopleAPI = (*PeopleAPIService)(&c.common)

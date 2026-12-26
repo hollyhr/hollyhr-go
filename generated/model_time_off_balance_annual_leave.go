@@ -22,7 +22,7 @@ var _ MappedNullable = &TimeOffBalanceAnnualLeave{}
 type TimeOffBalanceAnnualLeave struct {
 	// Policy holiday allowance in days before ledger adjustments.
 	BaseAllowanceDays float64 `json:"base_allowance_days"`
-	// Total holiday allowance in days after ledger adjustments.
+	// Total holiday allowance in days after ledger adjustments. When status is not_confirmed or not_counted, 0 means not known, not no allowance.
 	AllowanceDays float64 `json:"allowance_days"`
 	// Net signed holiday ledger adjustments in days for this leave year.
 	LedgerAdjustmentDays float64 `json:"ledger_adjustment_days"`
@@ -30,13 +30,14 @@ type TimeOffBalanceAnnualLeave struct {
 	TakenDays float64 `json:"taken_days"`
 	// Pending holiday requests in days reserving balance in this leave year.
 	PendingDays float64 `json:"pending_days"`
-	// Remaining holiday in days after approved and pending holiday; 0 when status is unlimited.
+	// Remaining holiday in days after approved and pending holiday; 0 when status is unlimited. When status is not_confirmed or not_counted, 0 means not known, not none left: check status before showing it.
 	RemainingDays float64 `json:"remaining_days"`
 	// Display label such as 1 Jan. Use leave_year.next_reset_date for calculations.
 	// Deprecated
 	ResetsOn string `json:"resets_on"`
-	// How to read these figures. allowance: a holiday allowance (including irregular-hours or part-year workers whose pay-period hours accrual has been recorded) and what is left of it. unlimited: holiday has no allowance, so allowance and remaining are 0 and taken_days and pending_days are the holiday booked. irregular_hours: irregular hours or part-year with no pay-period hours recorded yet, so these stored figures aren't their entitlement; it wins over unlimited, as in HollyHR, and with unlimited holiday taken_days is still the holiday booked.
+	// How to read these figures. allowance: a holiday allowance (including irregular-hours or part-year workers whose pay-period hours accrual has been recorded) and what is left of it. unlimited: holiday has no allowance, so allowance and remaining are 0 and taken_days and pending_days are the holiday booked. irregular_hours: irregular hours or part-year with no pay-period hours recorded yet, so these stored figures aren't their entitlement; it wins over unlimited, as in HollyHR, and with unlimited holiday taken_days is still the holiday booked. not_confirmed: nobody has said yet what holiday was taken before HollyHR, so there is no balance to show. not_counted: the workspace doesn't count holiday in HollyHR this leave year. For both, allowance and remaining are 0 and mean unknown, not none left; taken_days and pending_days are the holiday booked in HollyHR.
 	Status string `json:"status"`
+	IfContractEnds *TimeOffBalanceAnnualLeaveIfContractEnds `json:"if_contract_ends,omitempty"`
 	IrregularHoursAccrual *IrregularHoursAccrualSummary `json:"irregular_hours_accrual,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
@@ -263,6 +264,38 @@ func (o *TimeOffBalanceAnnualLeave) SetStatus(v string) {
 	o.Status = v
 }
 
+// GetIfContractEnds returns the IfContractEnds field value if set, zero value otherwise.
+func (o *TimeOffBalanceAnnualLeave) GetIfContractEnds() TimeOffBalanceAnnualLeaveIfContractEnds {
+	if o == nil || IsNil(o.IfContractEnds) {
+		var ret TimeOffBalanceAnnualLeaveIfContractEnds
+		return ret
+	}
+	return *o.IfContractEnds
+}
+
+// GetIfContractEndsOk returns a tuple with the IfContractEnds field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *TimeOffBalanceAnnualLeave) GetIfContractEndsOk() (*TimeOffBalanceAnnualLeaveIfContractEnds, bool) {
+	if o == nil || IsNil(o.IfContractEnds) {
+		return nil, false
+	}
+	return o.IfContractEnds, true
+}
+
+// HasIfContractEnds returns a boolean if a field has been set.
+func (o *TimeOffBalanceAnnualLeave) HasIfContractEnds() bool {
+	if o != nil && !IsNil(o.IfContractEnds) {
+		return true
+	}
+
+	return false
+}
+
+// SetIfContractEnds gets a reference to the given TimeOffBalanceAnnualLeaveIfContractEnds and assigns it to the IfContractEnds field.
+func (o *TimeOffBalanceAnnualLeave) SetIfContractEnds(v TimeOffBalanceAnnualLeaveIfContractEnds) {
+	o.IfContractEnds = &v
+}
+
 // GetIrregularHoursAccrual returns the IrregularHoursAccrual field value if set, zero value otherwise.
 func (o *TimeOffBalanceAnnualLeave) GetIrregularHoursAccrual() IrregularHoursAccrualSummary {
 	if o == nil || IsNil(o.IrregularHoursAccrual) {
@@ -313,6 +346,9 @@ func (o TimeOffBalanceAnnualLeave) ToMap() (map[string]interface{}, error) {
 	toSerialize["remaining_days"] = o.RemainingDays
 	toSerialize["resets_on"] = o.ResetsOn
 	toSerialize["status"] = o.Status
+	if !IsNil(o.IfContractEnds) {
+		toSerialize["if_contract_ends"] = o.IfContractEnds
+	}
 	if !IsNil(o.IrregularHoursAccrual) {
 		toSerialize["irregular_hours_accrual"] = o.IrregularHoursAccrual
 	}
@@ -374,6 +410,7 @@ func (o *TimeOffBalanceAnnualLeave) UnmarshalJSON(data []byte) (err error) {
 		delete(additionalProperties, "remaining_days")
 		delete(additionalProperties, "resets_on")
 		delete(additionalProperties, "status")
+		delete(additionalProperties, "if_contract_ends")
 		delete(additionalProperties, "irregular_hours_accrual")
 		o.AdditionalProperties = additionalProperties
 	}

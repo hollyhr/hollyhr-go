@@ -83,11 +83,9 @@ func VerifyWebhookSignature(params VerifyWebhookParams) bool {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	delta := now.Sub(time.Unix(ts, 0))
-	if delta < 0 {
-		delta = -delta
-	}
-	if delta > tolerance {
+	// The delivery must have been sent within the tolerance, either side of now.
+	sentAt := time.Unix(ts, 0)
+	if sentAt.Before(now.Add(-tolerance)) || sentAt.After(now.Add(tolerance)) {
 		return false
 	}
 
